@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { ErrorEvent } from '../../../types';
 import { formatAbsoluteDateTime } from '../../../utils/date';
-import { REDACTED, redactHeaders, redactText, redactUrl } from '../../../utils/redaction';
+import { REDACTED, redactHeaders, redactTags, redactText, redactUrl } from '../../../utils/redaction';
 import BaseBadge from '../../ui/BaseBadge.vue';
 
 interface Props {
@@ -22,11 +22,11 @@ interface ContextRow {
 const deviceRows = computed<ContextRow[]>(() => {
   const device = props.event.device;
   const rows: ContextRow[] = [
-    { label: 'Browser', value: `${device.browser} ${device.browser_version}`.trim() },
-    { label: 'Operating system', value: `${device.os} ${device.os_version}`.trim() },
-    { label: 'Viewport', value: device.viewport }
+    { label: 'Browser', value: redactText(`${device.browser} ${device.browser_version}`.trim()) },
+    { label: 'Operating system', value: redactText(`${device.os} ${device.os_version}`.trim()) },
+    { label: 'Viewport', value: redactText(device.viewport) }
   ];
-  if (device.device_model) rows.splice(1, 0, { label: 'Device', value: device.device_model });
+  if (device.device_model) rows.splice(1, 0, { label: 'Device', value: redactText(device.device_model) });
   return rows;
 });
 
@@ -55,18 +55,19 @@ const requestRows = computed<ContextRow[]>(() => {
   return rows;
 });
 
+// Render-time re-scrub: records written by older builds are masked at display.
 const tagRows = computed<ContextRow[]>(() =>
-  Object.entries(props.event.tags).map(([key, value]) => ({ label: key, value }))
+  Object.entries(redactTags(props.event.tags)).map(([key, value]) => ({ label: key, value }))
 );
 
 const userRows = computed<ContextRow[]>(() => {
   const user = props.event.user;
   if (!user) return [];
   return [
-    { label: 'ID', value: user.id ?? '—' },
-    { label: 'Email', value: user.email ?? '—' },
-    { label: 'Username', value: user.username ?? '—' },
-    { label: 'IP address', value: user.ip_address ?? '—' }
+    { label: 'ID', value: user.id !== undefined ? redactText(user.id) : '—' },
+    { label: 'Email', value: user.email !== undefined ? redactText(user.email) : '—' },
+    { label: 'Username', value: user.username !== undefined ? redactText(user.username) : '—' },
+    { label: 'IP address', value: user.ip_address !== undefined ? redactText(user.ip_address) : '—' }
   ];
 });
 

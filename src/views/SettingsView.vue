@@ -191,7 +191,7 @@ onMounted(loadPreferences);
             <input
               v-model="preferences.auto_seed_on_boot"
               type="checkbox"
-              class="size-4 accent-brand-500"
+              class="size-6 shrink-0 accent-brand-500"
               data-testid="settings-auto-seed"
             />
             Seed demo data when the database is empty
@@ -200,7 +200,7 @@ onMounted(loadPreferences);
             <input
               v-model="preferences.live_stream_paused_by_default"
               type="checkbox"
-              class="size-4 accent-brand-500"
+              class="size-6 shrink-0 accent-brand-500"
               data-testid="settings-paused"
             />
             Open the live stream paused
@@ -209,7 +209,7 @@ onMounted(loadPreferences);
             <input
               v-model="preferences.reduced_motion"
               type="checkbox"
-              class="size-4 accent-brand-500"
+              class="size-6 shrink-0 accent-brand-500"
               data-testid="settings-reduced-motion"
             />
             Reduce motion (disables pulse animations)

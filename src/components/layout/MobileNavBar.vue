@@ -59,6 +59,7 @@ const showLabels = computed<boolean>(() => !isCompact.value);
           :to="tab.to"
           class="tap-target flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] transition-colors"
           :class="isActive(tab.name) ? 'text-brand-200' : 'text-slate-400'"
+          :aria-label="tab.label"
           :aria-current="isActive(tab.name) ? 'page' : undefined"
           data-testid="mobile-nav-link"
         >

@@ -76,6 +76,7 @@ function isSelected(issueId: string): boolean {
         :model-value="allSelected"
         :indeterminate="isIndeterminate"
         aria-label="Select all issues on this page"
+        class="shrink-0 p-1"
         @update:model-value="emit('toggle-select-all', allIds)"
       />
       <span v-else aria-hidden="true" />

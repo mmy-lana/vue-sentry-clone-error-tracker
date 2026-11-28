@@ -64,9 +64,11 @@ const trendClass = computed<string>(() => {
     </div>
 
     <BaseTooltip v-if="hint" :content="hint" placement="top">
+      <!-- 24×24 hit area (WCAG 2.2 SC 2.5.8); BaseTooltip supplies the
+           visible :focus-visible ring for the trigger. -->
       <button
         type="button"
-        class="-mr-1 ml-auto shrink-0 cursor-help rounded p-1 text-slate-600 transition-colors hover:text-slate-300 focus:border-brand-500 focus:outline-none"
+        class="-mr-1 ml-auto flex size-6 shrink-0 cursor-help items-center justify-center rounded text-slate-600 transition-colors hover:text-slate-300"
         :aria-label="`More information: ${hint}`"
         data-testid="stats-card-hint"
       >

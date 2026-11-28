@@ -22,6 +22,19 @@ export function hash64(input: string): string {
   return hash.toString(16).padStart(16, '0');
 }
 
+/**
+ * Grouping (fingerprint) contract — documented behaviour, not a defect:
+ *
+ * - The digest is `hash64(type + last-in-app-frame(filename:function:lineno))`,
+ *   mirroring Sentry-style stack grouping. The innermost in-app frame wins; when
+ *   no in-app frames exist the outermost frame is used instead.
+ * - The error **message participates only when no stack frame exists at all**
+ *   (hex/id-like runs are normalised to `:uuid:` first). Two distinct errors that
+ *   share type and top frame therefore merge into a single issue even when their
+ *   messages differ; they split only across different frames or types.
+ * - `lineno` participates in the hash, so a rebuild that shifts line numbers
+ *   splits what was previously one group.
+ */
 export function computeFingerprint(
   type: string,
   message: string,

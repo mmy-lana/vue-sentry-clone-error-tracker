@@ -1,6 +1,6 @@
 # Bug & Error Tracking Logger Dashboard
 
-A high-fidelity Sentry-style application observability and error tracking dashboard built with Vue 3, TypeScript, Pinia, Vue Router, Dexie.js (IndexedDB), and Tailwind CSS v4. Operates entirely client-side without external cloud dependencies, running deterministic event ingestion, fingerprint deduplication, PII redaction, and call stack analysis directly inside the browser.
+A Sentry-inspired application observability and error tracking dashboard built with Vue 3, TypeScript, Pinia, Vue Router, Dexie.js (IndexedDB), and Tailwind CSS v4. Operates entirely client-side without external cloud dependencies, running deterministic event ingestion, fingerprint deduplication, credential redaction, and call stack analysis directly inside the browser.
 
 - Repository: https://github.com/mmy-lana/vue-sentry-clone-error-tracker
 - Live Demo: https://vue-sentry-clone-error-tracker.vercel.app
@@ -9,17 +9,18 @@ A high-fidelity Sentry-style application observability and error tracking dashbo
 
 ## Overview
 
-This dashboard emulates production-grade error aggregation systems like Sentry. It implements local transaction persistence, cryptographic fingerprinting, bidirectional URL state synchronisation, interactive call stack inspection, and real-time event simulation while enforcing zero-leakage security boundaries.
+This dashboard is inspired by error aggregation systems like Sentry and implements their core grouping and triage workflows for client-side telemetry. It implements local transaction persistence, deterministic fingerprinting, bidirectional URL state synchronisation, interactive call stack inspection, and real-time event simulation while enforcing strict credential-scrubbing security boundaries.
 
 ### Key Capabilities
 
 - Offline-First Storage Engine: Backed by IndexedDB via Dexie.js with live-query reactivity for issues, event streams, and workspace configurations.
 - Deterministic Fingerprinting: Error grouping driven by 64-bit FNV-1a digests computed over the most recent in-app stack frame and exception signature.
-- Enterprise PII & Credential Redaction: Automated masking of Authorization tokens, session cookies, API keys, bearer tokens, JWTs, and sensitive request payload fields before writing to disk and during render time.
-- Interactive Stack Trace Inspection: Syntax-highlighted code blocks with expandable context lines, line numbering, and local execution variable inspectors.
+- Enterprise Credential & Secret Redaction: Automated masking of Authorization tokens, cookies, API keys, bearer tokens, JWTs, and sensitive request payload fields — plus password/token-style values embedded in messages, exception values, stack-frame code and variables, breadcrumbs, and tags — before writing to disk and during render time.
+- Interactive Stack Trace Inspection: Monospace code blocks with expandable context lines, line numbering, and local execution variable inspectors.
 - Breadcrumb Timeline: Chronological activity trails capturing navigation changes, UI click actions, network calls, and console logs with expandable JSON payloads.
 - 24-Hour Hour-Aligned Sparklines: Real-time frequency histograms anchored to standard 60-minute time boundaries without sliding-window drift.
 - Live Ingestion Stream: Auto-scrolling real-time telemetry stream equipped with pause/resume controls, row count limiting, and an ingestion audit trail drawer.
+- Automatic Runtime Error Capture: `window` `error` and `unhandledrejection` listeners map real application errors — synchronous throws, event-handler throws, `setTimeout`/`requestAnimationFrame` callback throws, and unhandled promise rejections — with parsed stack frames into the same ingestion pipeline.
 - Integrated Error Simulator: Built-in engine generating preconfigured exceptions (TypeError, UnhandledRejection, APIError 500) and accepting custom JSON error payloads.
 - Headless Chrome Verification: End-to-end automated testing suite driving real browser automation via Puppeteer across layout, security, and concurrency suites.
 
@@ -28,10 +29,10 @@ This dashboard emulates production-grade error aggregation systems like Sentry. 
 ## System Architecture
 
 ```
-[ Error Source / Simulator / Seeder ]
+[ Runtime Capture / Simulator / Seeder ]
                   │
                   ▼
-         [ utils/redaction.ts ]  <── Redacts PII, headers, tokens, and secrets
+         [ utils/redaction.ts ]  <── Redacts credentials, headers, tokens, and secrets
                   │
                   ▼
         [ utils/analytics.ts ]   <── Computes 64-bit FNV-1a fingerprint
@@ -57,6 +58,18 @@ This dashboard emulates production-grade error aggregation systems like Sentry. 
 2. Rolling Timestamp Retention: Issues maintain a rolling window of up to 500 raw timestamps, ensuring 24-hour histogram distributions remain accurate across long lifecycles.
 3. Regression Tracking: Issues transitioned to `resolved` that encounter duplicate fingerprints automatically reopen as `unresolved` and increment an audit regression counter.
 4. Non-Destructive Event Purging: `clearEventsPreservingIssues()` drops raw event records and zeroes derived telemetry rollups while keeping the issue registry, triage assignments, and status flags intact.
+
+### Grouping (Fingerprint) Policy
+
+Issue grouping is deterministic and stack-based (`src/utils/analytics.ts`, `computeFingerprint`):
+
+1. The fingerprint is a 64-bit FNV-1a digest over `type + last-in-app-frame(filename:function:lineno)` — the innermost in-app stack frame, falling back to the outermost frame when no in-app frames exist (Sentry-style stack grouping).
+2. The error message participates **only when no stack frame exists at all** (hex/ID-like runs are normalised to `:uuid:` first). Consequence: two distinct errors that share exception type and top frame merge into one issue even when their messages differ; errors separate only across different frames or types.
+3. `lineno` participates in the digest, so a rebuild that shifts line numbers will split previously merged groups.
+
+### Sample Data Disclosure
+
+The first-boot seeder creates a synthetic dataset (7 issues / 132 events) purely for demonstration. Every seeded event is tagged `sample: true`, issues derived from them surface a visible **Sample** badge in the issue list, and the issues view shows a persistent "Sample data" banner whenever seeded records are present — fabricated fixtures are never presented as real telemetry.
 
 ---
 
@@ -109,7 +122,7 @@ src/
 ├── utils/
 │   ├── analytics.ts                 # 64-bit FNV-1a hashing, 24h bucketing, query lexer
 │   ├── date.ts                      # Locale formatters, relative time, and hour floor
-│   ├── redaction.ts                 # PII, authorization header, and payload sanitization
+│   ├── redaction.ts                 # Credential, authorization header, and payload sanitization
 │   └── theme.ts                     # Color scales, level tokens, and status maps
 └── views/
     ├── ComponentGalleryView.vue     # Isolated UI primitive and component test harness
@@ -125,8 +138,8 @@ src/
 
 ### Prerequisites
 
-- Node.js: `>= 20.0.0`
-- Package Manager: `pnpm` (strictly enforced)
+- Node.js: `>= 20.0.0` (declared in the `engines` field of `package.json`)
+- Package Manager: `pnpm` (version pinned via the `packageManager` field; Corepack-enabled environments enforce it automatically)
 
 ### Installation
 
@@ -163,11 +176,23 @@ pnpm run build
 pnpm run preview
 ```
 
+### Deployment
+
+The application is a single-page app using the HTML5 history API, so any static host must rewrite unknown paths to `index.html`; without that fallback, deep links and page refreshes return 404. The repository ships a `vercel.json` with the required rewrite rule for the Vercel-hosted live demo:
+
+```json
+{
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
+```
+
+When hosting elsewhere, configure the equivalent SPA fallback (for example Netlify's `/*  /index.html  200` redirect or an nginx `try_files $uri /index.html;`).
+
 ---
 
 ## Verification & Automated Testing
 
-The repository contains an end-to-end headless Chrome verification harness (`scripts/verify.mjs`) that builds the project, launches an isolated Chrome instance, and executes functional and visual assertions.
+The repository contains an end-to-end headless Chrome verification harness (`scripts/verify.mjs`) that runs against a prior production build, launches an isolated Chrome instance, and executes functional and visual assertions. The harness does not build the project itself, so run `pnpm run build` first.
 
 Run the full verification suite:
 
@@ -208,8 +233,8 @@ The application layout adapts fluidly across standard viewports without relying 
 ## Security & Privacy Considerations
 
 - Local Data Boundary: All telemetry, stack traces, and preferences reside strictly within client-side IndexedDB. No network requests leave the browser.
-- PII Sanitisation: Authorization headers (`Bearer`, `Basic`), `Cookie`, `X-Api-Key`, session identifiers, JWTs, and sensitive payload keys (passwords, tokens, credentials) are masked as `[redacted]` before persistence and at display time.
-- Idempotency & Seeding: Database seeding short-circuits if data already exists, ensuring reproducible verification without corrupting user-created records.
+- Credential Sanitisation: Authorization headers (`Bearer`, `Basic`), `Cookie`, `X-Api-Key`, session identifiers, JWTs, provider-issued keys, and sensitive payload keys (passwords, tokens, credentials) are masked as `[redacted]` in request contexts, messages, exception values, stack-frame code and local variables, breadcrumbs, and tags — before persistence and again at display time. User-identity context (id, email, username, IP) is stored and rendered as provided; the bundled dataset is synthetic.
+- Idempotency & Seeding: Database seeding short-circuits if data already exists, ensuring reproducible verification without corrupting user-created records. Seeded records are tagged `sample: true` and visibly labelled in the UI (see "Sample Data Disclosure").
 
 ---
 

@@ -1373,12 +1373,12 @@ const suites = {
       .filter((issue) => issue.status === 'resolved')
       .reduce((sum, issue) => sum + issue.event_count, 0);
     const summaryText = await textOf(page, '[data-testid="issues-summary"]');
-    const eventsMatch = summaryText.match(/(\d+)\s+events in range/);
-    assert(eventsMatch, `issues summary exposes the in-range event count (got "${summaryText.trim()}")`);
+    const eventsMatch = summaryText.match(/(\d+)\s+events in filtered issues/);
+    assert(eventsMatch, `issues summary exposes the filtered-issue event count (got "${summaryText.trim()}")`);
     assertEqual(
       Number(eventsMatch[1]),
       expectedEvents,
-      'in-range events equal the sum over the filtered issues only'
+      'filtered-issue events equal the sum over the filtered issues only'
     );
     const globalEvents = issueRows.reduce((sum, issue) => sum + issue.event_count, 0);
     if (expectedEvents !== globalEvents) {

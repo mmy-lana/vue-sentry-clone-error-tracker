@@ -85,7 +85,7 @@ const positionClass = computed<string>(() => {
 
 <template>
   <span
-    class="relative inline-flex"
+    class="base-tooltip relative inline-flex"
     @mouseenter="show()"
     @mouseleave="hide()"
     @focusin="show(true)"
@@ -111,3 +111,16 @@ const positionClass = computed<string>(() => {
     </Transition>
   </span>
 </template>
+
+<style scoped>
+/*
+ * WCAG 2.2 SC 2.4.7: every tooltip trigger must expose a visible keyboard
+ * focus indicator. Slot content carries the caller's scope id, so the ring is
+ * applied through :deep() to whatever interactive trigger is projected here
+ * (buttons, links, …), regardless of the styles the caller ships.
+ */
+.base-tooltip :deep(:focus-visible) {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+</style>

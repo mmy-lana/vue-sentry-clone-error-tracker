@@ -45,6 +45,9 @@ const describedById = computed<string>(() => `${inputId.value}-description`);
 const inputClass = computed<string[]>(() => [
   'w-full bg-surface-950/70 text-sm text-slate-100 placeholder:text-slate-500',
   'border rounded-md px-3 py-1.5 transition-colors',
+  // Focus must not rely on the border colour change alone (WCAG 2.4.7):
+  // keyboard focus gets an explicit ring, mouse focus keeps the quiet border.
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60',
   'disabled:opacity-50 disabled:cursor-not-allowed',
   props.error
     ? 'border-rose-500/60 focus:border-rose-400'

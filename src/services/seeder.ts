@@ -1,6 +1,6 @@
 import { db } from './db';
 import { calculate24HourBuckets, computeFingerprint } from '../utils/analytics';
-import { redactRequest } from '../utils/redaction';
+import { redactDataValue, redactEventContent, redactRequest, redactText } from '../utils/redaction';
 import type { Breadcrumb, ErrorEvent, Issue, IssueStatus, StackFrame } from '../types';
 
 const HOUR = 3600000;
@@ -32,15 +32,15 @@ export function createSafeStackFrame(
 ): StackFrame {
   return {
     id: frame.id ?? `frame_${Math.random().toString(36).slice(2, 8)}`,
-    filename: frame.filename,
-    function: frame.function,
+    filename: redactText(frame.filename),
+    function: redactText(frame.function),
     lineno: frame.lineno,
     colno: frame.colno,
     in_app: frame.in_app,
-    pre_context: frame.pre_context ?? [],
-    context_line: frame.context_line,
-    post_context: frame.post_context ?? [],
-    vars: frame.vars ?? {}
+    pre_context: (frame.pre_context ?? []).map((line) => redactText(line)),
+    context_line: redactText(frame.context_line),
+    post_context: (frame.post_context ?? []).map((line) => redactText(line)),
+    vars: redactDataValue(frame.vars ?? {}) as Record<string, unknown>
   };
 }
 
@@ -192,7 +192,7 @@ const SCENARIOS: SeedScenario[] = [
         pre_context: ['const session = ref<Session | null>(null);', 'async function refreshSession() {'],
         context_line: '  const res = await fetch(SESSION_ENDPOINT, { credentials: "include" });',
         post_context: ['  session.value = await res.json();', '}'],
-        vars: { 'SESSION_ENDPOINT': '/api/v1/auth/session', 'offline': true }
+        vars: { 'apiEndpoint': '/api/v1/auth/session', 'offline': true }
       })
     ]
   },
@@ -351,6 +351,9 @@ export async function seedInitialErrors(): Promise<SeedSummary> {
       timestamps.push(timestamp);
 
       const tags: Record<string, string> = {
+        // CONTENT-001: provenance marker so the UI can visibly label the
+        // seeded dataset as sample data instead of real telemetry.
+        sample: 'true',
         environment: scenario.environment,
         browser: `${device.browser} ${device.browser_version.split('.')[0]}`,
         os: `${device.os} ${device.os_version}`,
@@ -402,7 +405,9 @@ export async function seedInitialErrors(): Promise<SeedSummary> {
         }
       };
 
-      events.push(event);
+      // The seeder writes straight to IndexedDB, so it must honour the same
+      // scrubbing contract as the ingest pipeline before anything is stored.
+      events.push(redactEventContent(event));
     }
 
     const sortedTimestamps = [...timestamps].sort((a, b) => a - b);

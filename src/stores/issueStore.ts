@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { db, observeAllIssues, observeStatusTallies } from '../services/db';
 import { calculate24HourBuckets, computeFingerprint } from '../utils/analytics';
-import { redactRequest } from '../utils/redaction';
+import { redactEventContent } from '../utils/redaction';
 import type {
   BulkActionType,
   ErrorEvent,
@@ -122,15 +122,18 @@ export const useIssueStore = defineStore('issues', () => {
    * transaction, so concurrent ingests cannot interleave partial updates.
    */
   async function ingestEvent(rawEvent: ErrorEventInput): Promise<IngestResult> {
-    const frames = rawEvent.exception?.stacktrace?.frames ?? [];
-    const fingerprint = rawEvent.fingerprint ?? computeFingerprint(
-      rawEvent.exception?.type ?? 'Error',
-      rawEvent.message ?? '',
+    // Every persisted field is scrubbed first, so secrets never reach IndexedDB,
+    // the issue title, the tags summary or the ingestion log.
+    const safeEvent = redactEventContent(rawEvent);
+    const frames = safeEvent.exception?.stacktrace?.frames ?? [];
+    const fingerprint = safeEvent.fingerprint ?? computeFingerprint(
+      safeEvent.exception?.type ?? 'Error',
+      safeEvent.message ?? '',
       frames
     );
-    const timestamp = rawEvent.timestamp && rawEvent.timestamp > 0 ? rawEvent.timestamp : Date.now();
-    const environment = rawEvent.tags?.environment ?? 'production';
-    const eventId = rawEvent.id ?? createEventId();
+    const timestamp = safeEvent.timestamp && safeEvent.timestamp > 0 ? safeEvent.timestamp : Date.now();
+    const environment = safeEvent.tags?.environment ?? 'production';
+    const eventId = safeEvent.id ?? createEventId();
 
     let issueId = '';
     let outcome: IngestionLogEntry['outcome'] = 'created';
@@ -147,8 +150,8 @@ export const useIssueStore = defineStore('issues', () => {
           -MAX_ROLLING_TIMESTAMPS
         );
         const uniqueUsers = new Set(existingIssue.unique_users ?? []);
-        if (rawEvent.user?.id) uniqueUsers.add(rawEvent.user.id);
-        else if (rawEvent.user?.email) uniqueUsers.add(rawEvent.user.email);
+        if (safeEvent.user?.id) uniqueUsers.add(safeEvent.user.id);
+        else if (safeEvent.user?.email) uniqueUsers.add(safeEvent.user.email);
 
         const environments = new Set(existingIssue.environments ?? []);
         environments.add(environment);
@@ -156,7 +159,7 @@ export const useIssueStore = defineStore('issues', () => {
         const tagsSummary: Record<string, Record<string, number>> = {
           ...(existingIssue.tags_summary ?? {})
         };
-        for (const [key, value] of Object.entries(rawEvent.tags ?? {})) {
+        for (const [key, value] of Object.entries(safeEvent.tags ?? {})) {
           const bucket = tagsSummary[key] ?? (tagsSummary[key] = {});
           bucket[value] = (bucket[value] ?? 0) + 1;
         }
@@ -164,7 +167,7 @@ export const useIssueStore = defineStore('issues', () => {
         await db.issues.update(existingIssue.id, {
           last_seen: Math.max(existingIssue.last_seen, timestamp),
           first_seen: Math.min(existingIssue.first_seen, timestamp),
-          level: existingIssue.status === 'unresolved' ? rawEvent.level : existingIssue.level,
+          level: existingIssue.status === 'unresolved' ? safeEvent.level : existingIssue.level,
           event_count: existingIssue.event_count + 1,
           user_count: uniqueUsers.size,
           unique_users: Array.from(uniqueUsers),
@@ -176,25 +179,25 @@ export const useIssueStore = defineStore('issues', () => {
           status: regressed ? 'unresolved' : existingIssue.status
         });
       } else {
-        issueId = rawEvent.issue_id ?? createIssueId();
+        issueId = safeEvent.issue_id ?? createIssueId();
         outcome = 'created';
 
         const uniqueUsers = new Set<string>();
-        if (rawEvent.user?.id) uniqueUsers.add(rawEvent.user.id);
-        else if (rawEvent.user?.email) uniqueUsers.add(rawEvent.user.email);
+        if (safeEvent.user?.id) uniqueUsers.add(safeEvent.user.id);
+        else if (safeEvent.user?.email) uniqueUsers.add(safeEvent.user.email);
 
         const tagsSummary: Record<string, Record<string, number>> = {};
-        for (const [key, value] of Object.entries(rawEvent.tags ?? {})) {
+        for (const [key, value] of Object.entries(safeEvent.tags ?? {})) {
           tagsSummary[key] = { [value]: 1 };
         }
 
         const issue: Issue = {
           id: issueId,
-          project_id: rawEvent.project_id,
+          project_id: safeEvent.project_id,
           fingerprint,
-          title: `${rawEvent.exception?.type ?? 'Error'}: ${rawEvent.message ?? ''}`,
-          culprit: rawEvent.culprit || 'unknown location',
-          level: rawEvent.level,
+          title: `${safeEvent.exception?.type ?? 'Error'}: ${safeEvent.message ?? ''}`,
+          culprit: safeEvent.culprit || 'unknown location',
+          level: safeEvent.level,
           status: 'unresolved',
           first_seen: timestamp,
           last_seen: timestamp,
@@ -212,30 +215,30 @@ export const useIssueStore = defineStore('issues', () => {
       }
 
       const event: ErrorEvent = {
-        ...rawEvent,
+        ...safeEvent,
         timestamp,
         // Credentials never reach IndexedDB, only the redacted projection.
-        request: redactRequest(rawEvent.request),
-        platform: rawEvent.platform ?? 'javascript',
-        level: rawEvent.level,
-        message: rawEvent.message ?? rawEvent.exception?.value ?? 'Unknown error',
-        culprit: rawEvent.culprit || 'unknown location',
+        request: safeEvent.request,
+        platform: safeEvent.platform ?? 'javascript',
+        level: safeEvent.level,
+        message: safeEvent.message ?? safeEvent.exception?.value ?? 'Unknown error',
+        culprit: safeEvent.culprit || 'unknown location',
         fingerprint,
-        exception: rawEvent.exception ?? {
+        exception: safeEvent.exception ?? {
           type: 'Error',
-          value: rawEvent.message ?? 'Unknown error',
+          value: safeEvent.message ?? 'Unknown error',
           stacktrace: { frames: [] }
         },
-        breadcrumbs: rawEvent.breadcrumbs ?? [],
-        tags: rawEvent.tags ?? {},
-        device: rawEvent.device ?? {
+        breadcrumbs: safeEvent.breadcrumbs ?? [],
+        tags: safeEvent.tags ?? {},
+        device: safeEvent.device ?? {
           browser: 'Unknown',
           browser_version: '0',
           os: 'Unknown',
           os_version: '0',
           viewport: '0x0'
         },
-        sdk: rawEvent.sdk ?? { name: 'vue-sentry-tracker', version: '1.0.0' },
+        sdk: safeEvent.sdk ?? { name: 'vue-sentry-tracker', version: '1.0.0' },
         id: eventId,
         issue_id: issueId
       };
@@ -248,8 +251,8 @@ export const useIssueStore = defineStore('issues', () => {
       timestamp: Date.now(),
       outcome,
       issue_id: issueId,
-      issue_title: rawEvent.message ?? rawEvent.exception?.type ?? 'Error',
-      level: rawEvent.level,
+      issue_title: safeEvent.message ?? safeEvent.exception?.type ?? 'Error',
+      level: safeEvent.level,
       fingerprint,
       detail:
         outcome === 'created'

@@ -44,10 +44,15 @@ const durationLabel = computed<string>(() =>
   formatElapsed(props.issue.first_seen, props.issue.last_seen)
 );
 
+/** Seeded demo records carry a `sample: true` tag (CONTENT-001 disclosure). */
+const isSampleData = computed<boolean>(() => Boolean(props.issue.tags_summary?.sample));
+
 /** Most frequent value per tag key, used for the compact row preview. */
 const tagPreview = computed<Record<string, string>>(() => {
   const preview: Record<string, string> = {};
   for (const [key, values] of Object.entries(props.issue.tags_summary)) {
+    // The sample marker is surfaced as a dedicated badge, not a raw tag value.
+    if (key === 'sample') continue;
     const top = Object.entries(values).sort((a, b) => b[1] - a[1])[0];
     if (top) preview[key] = top[0];
   }
@@ -77,7 +82,7 @@ function open(): void {
           v-if="selectable"
           :model-value="selected"
           :aria-label="`Select ${issue.title}`"
-          class="mt-1"
+          class="mt-1 shrink-0 p-1"
           @click.stop
           @update:model-value="emit('toggle-select', issue.id)"
         />
@@ -90,6 +95,7 @@ function open(): void {
           <span class="flex items-center gap-1.5">
             <BaseBadge :tone="issue.level" size="sm" />
             <BaseBadge v-if="issue.status !== 'unresolved'" :tone="issue.status" size="sm" />
+            <BaseBadge v-if="isSampleData" label="Sample" tone="neutral" size="sm" hide-dot />
           </span>
           <span class="mt-1 block truncate text-sm font-medium text-slate-100">
             {{ issue.title }}
@@ -124,6 +130,7 @@ function open(): void {
         v-if="selectable"
         :model-value="selected"
         :aria-label="`Select ${issue.title}`"
+        class="shrink-0 p-1"
         @click.stop
         @update:model-value="emit('toggle-select', issue.id)"
       />
@@ -137,6 +144,7 @@ function open(): void {
           size="sm"
           hide-dot
         />
+        <BaseBadge v-if="isSampleData" label="Sample" tone="neutral" size="sm" hide-dot />
       </div>
 
       <div class="min-w-0">

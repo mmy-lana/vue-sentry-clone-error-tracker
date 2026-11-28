@@ -75,6 +75,12 @@ const timeRangeLabel = computed<string>(() => {
   return timeRangeItems.value.find((item) => item.id === String(hours))?.label ?? `Last ${hours}h`;
 });
 
+/** CONTENT-001: seeded demo records carry a `sample` tag; the view must
+ *  disclose them instead of presenting fabricated issues as real telemetry. */
+const hasSampleData = computed<boolean>(() =>
+  issues.value.some((issue) => Boolean(issue.tags_summary?.sample))
+);
+
 const statusLabel = computed<string>(
   () => statusItems.value.find((item) => item.id === criteria.value.status)?.label ?? 'Any status'
 );
@@ -107,6 +113,16 @@ function openIssue(issueId: string): void {
 <template>
   <ResponsiveContainer flush-bottom data-testid="issues-view">
     <div class="flex flex-col gap-3">
+      <p
+        v-if="hasSampleData"
+        role="note"
+        data-testid="sample-data-banner"
+        class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-200"
+      >
+        <span class="font-semibold">Sample data:</span>
+        this dataset includes seeded demo records (tagged <code class="font-mono">sample</code>) —
+        they are synthetic fixtures, not real captured telemetry.
+      </p>
       <section class="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <IssueStatsCard
           label="Unresolved"
@@ -121,10 +137,10 @@ function openIssue(issueId: string): void {
           hint="Every fingerprint group stored locally"
         />
         <IssueStatsCard
-          label="Events"
+          label="Events in issues"
           :value="summary.events"
           tone="info"
-          hint="Events behind the current filters"
+          hint="Total events recorded by the issues matching the current filters (lifetime per issue, not a time-window count)"
         />
         <IssueStatsCard
           label="Affected users"
@@ -189,7 +205,7 @@ function openIssue(issueId: string): void {
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
           <span data-testid="issues-summary">
             {{ filteredIssues.length }} of {{ issues.length }} issues ·
-            {{ summary.events }} events in range
+            {{ summary.events }} events in filtered issues
           </span>
           <button
             v-if="!filterStore.isDefaultState"

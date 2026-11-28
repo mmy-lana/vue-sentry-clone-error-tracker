@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@11.22.0",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
@@ -11,20 +15,20 @@
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
-    "@vueuse/core": "latest",
-    "dexie": "latest",
-    "pinia": "latest",
-    "vue": "latest",
-    "vue-router": "latest"
+    "@vueuse/core": "^15.0.0",
+    "dexie": "^4.4.6",
+    "pinia": "^4.0.3",
+    "vue": "^3.5.43",
+    "vue-router": "^5.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "latest",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.4",
-    "@vitejs/plugin-vue": "latest",
+    "@vitejs/plugin-vue": "^6.0.9",
     "puppeteer-core": "^25.12.0",
-    "tailwindcss": "latest",
+    "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
-    "vite": "latest",
-    "vue-tsc": "latest"
+    "vite": "^8.3.3",
+    "vue-tsc": "^3.3.12"
   }
 }
