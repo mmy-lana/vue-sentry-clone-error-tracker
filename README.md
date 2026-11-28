@@ -77,7 +77,7 @@ The first-boot seeder creates a synthetic dataset (7 issues / 132 events) purely
 
 - Framework: Vue 3 (Composition API, `<script setup lang="ts">`)
 - State Management: Pinia
-- Routing: Vue Router 4 (with route-level query synchronisation guards)
+- Routing: Vue Router 5 (with route-level query synchronisation guards)
 - Client Database: Dexie.js (IndexedDB wrapper with Observable live queries)
 - Utilities: `@vueuse/core` (Window sizing, breakpoints, click-outside bindings)
 - Styling: Tailwind CSS v4 (`@tailwindcss/vite` with `@theme` token definitions)
